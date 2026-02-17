@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEMORY · dark mode</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 30% 10%, #1e2a2f, #0b1215);
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            margin: 0;
+            color: #e0e7eb;
+        }
+
+        .game-container {
+            max-width: 780px;
+            width: 100%;
+            background: rgba(10, 20, 25, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid #2c3e44;
+            border-radius: 42px;
+            padding: 28px 24px 36px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px #1f3a44 inset;
+        }
+
+        /* header: stats, stars, music */
+        .stats-panel {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            background: #0e1a1f;
+            padding: 14px 24px;
+            border-radius: 120px;
+            margin-bottom: 32px;
+            border: 1px solid #26474e;
+            box-shadow: 0 6px 0 #03090c;
+        }
+
+        .stats-left {
+            display: flex;
+            gap: 28px;
+            font-weight: 500;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-value {
+            background: #1f363e;
+            padding: 4px 14px;
+            border-radius: 40px;
+            font-weight: 700;
+            color: #d2ecf2;
+            letter-spacing: 0.5px;
+            border: 1px solid #356d7a;
+            box-shadow: inset 0 2px 3px #030f12;
+        }
+
+        .star-rating {
+            display: flex;
+            gap: 6px;
+            margin-left: 10px;
+        }
+
+        .star {
+            font-size: 26px;
+            line-height: 1;
+            color: #3a5a64;
+            transition: color 0.2s ease, text-shadow 0.2s;
+        }
+
+        .star.active {
+            color: #f5c542;
+            text-shadow: 0 0 12px #ffb347;
+        }
+
+        .music-toggle {
+            background: #1e2e35;
+            border: 1px solid #3b6f7c;
+            color: #c6e2ed;
+            padding: 8px 24px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 5px 0 #0d181e;
+        }
+
+        .music-toggle:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #0d181e;
+        }
+
+        .music-toggle.off {
+            opacity: 0.6;
+            background: #111e24;
+            border-color: #2f4d55;
+        }
+
+        /* grid */
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin: 28px 0 24px;
+        }
+
+        .card {
+            aspect-ratio: 4 / 5;
+            background: transparent;
+            perspective: 800px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.25s ease-in-out;
+            transform-style: preserve-3d;
+            border-radius: 18px;
+            box-shadow: 0 12px 18px -8px rgba(0, 0, 0, 0.8);
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.8rem;
+            font-weight: bold;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+        }
+
+        .card-back {
+            background: linear-gradient(145deg, #1a313a, #0d2027);
+            border: 2px solid #28626e;
+            transform: rotateY(0deg);
+            background-image: radial-gradient(circle at 35% 30%, #326d7c, #0b222a 80%);
+            box-shadow: inset 0 -4px 6px #020d10, inset 0 4px 4px #2f7488;
+        }
+
+        .card-back::after {
+            content: "?";
+            font-size: 3rem;
+            opacity: 0.5;
+            color: #80c0d0;
+            text-shadow: 0 0 6px #9fd8ec;
+            font-weight: 300;
+        }
+
+        .card-front {
+            background: linear-gradient(145deg, #eaeef2, #cad9e0);
+            border: 2px solid #7fa9b5;
+            color: #0a1f28;
+            transform: rotateY(180deg);
+            font-size: 3rem;
+            text-shadow: 2px 2px 0 #ffffff70;
+            box-shadow: inset 0 0 10px #d4edf5;
+        }
+
+        /* preview reveal (first 5 sec) */
+        .card.preview .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        /* disabled appearance */
+        .card.matched {
+            cursor: default;
+            filter: drop-shadow(0 0 6px #76b8c9);
+        }
+        .card.matched .card-front {
+            background: #b1cfda;
+            border-color: #c7e2ec;
+            color: #08212b;
+        }
+
+        /* footer */
+        .game-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 24px;
+        }
+
+        .win-message {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: #172e36;
+            padding: 8px 28px;
+            border-radius: 40px;
+            letter-spacing: 1px;
+            border: 1px solid #348498;
+            color: #cdebf2;
+            box-shadow: 0 0 14px #1f6c7c;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .reset-btn {
+            background: #283f48;
+            border: none;
+            border-bottom: 5px solid #0b1d24;
+            color: #ebf8ff;
+            font-weight: 700;
+            font-size: 1.4rem;
+            padding: 12px 38px;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: 0.1s linear;
+            box-shadow: 0 7px 0 #0e1c22;
+            letter-spacing: 0.5px;
+        }
+
+        .reset-btn:active {
+            transform: translateY(5px);
+            border-bottom-width: 2px;
+        }
+
+        .hidden {
+            visibility: hidden;
+            opacity: 0;
+            width: 0;
+        }
+
+        .icon {
+            font-size: 1.3rem;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <!-- top bar -->
+    <div class="stats-panel">
+        <div class="stats-left">
+            <div class="stat-item"><span>🔹</span><span class="stat-value" id="movesDisplay">0</span></div>
+            <div class="stat-item"><span>⏱️</span><span class="stat-value" id="timerDisplay">00:00</span></div>
+        </div>
+        <div class="star-rating" id="starContainer">
+            <span class="star" id="star1">★</span>
+            <span class="star" id="star2">★</span>
+            <span class="star" id="star3">★</span>
+        </div>
+        <div class="music-toggle" id="musicToggleBtn">🔊 Musik ON</div>
+    </div>
+
+    <!-- memory grid 5x4 -->
+    <div class="memory-grid" id="grid"></div>
+
+    <!-- footer: win banner & reset -->
+    <div class="game-footer">
+        <div id="winBanner" class="win-message hidden">🏆 MENANG!</div>
+        <button class="reset-btn" id="resetGame">↺ Main Lagi</button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- konfigurasi ----------
+        const PAIRS = 10;                // 10 pasang = 20 kartu
+        const GRID_ROWS = 4;
+        const GRID_COLS = 5;
+        const TOTAL_CARDS = 20;
+
+        // icons / simbol (10 unik)
+        const SYMBOLS = ['⚡', '🔥', '💧', '🌿', '🪐', '👁️', '🌀', '🧩', '🔮', '🕸️'];
+
+        // state game
+        let cards = [];                  // array objek { id, symbol, matched, flipped }
+        let openedCards = [];             // index kartu yang sedang terbuka (max 2)
+        let moves = 0;
+        let timerInterval = null;
+        let secondsElapsed = 0;
+        let gameActive = false;           // true jika sudah lewat preview dan game berjalan
+        let gameWon = false;
+        let previewMode = true;           // 5 detik awal preview semua kartu
+        let previewTimer = null;
+        let lockBoard = false;            // cegah klik saat flip comparison / delay
+        let musicOn = true;                // status musik
+
+        // audio context (Web Audio API)
+        let audioCtx = null;
+        let backgroundOsc = null;
+        let bgGain = null;
+        let muted = false;                // status sebenarnya untuk audio
+
+        // DOM
+        const gridEl = document.getElementById('grid');
+        const movesSpan = document.getElementById('movesDisplay');
+        const timerSpan = document.getElementById('timerDisplay');
+        const star1 = document.getElementById('star1');
+        const star2 = document.getElementById('star2');
+        const star3 = document.getElementById('star3');
+        const winBanner = document.getElementById('winBanner');
+        const resetBtn = document.getElementById('resetGame');
+        const musicBtn = document.getElementById('musicToggleBtn');
+
+        // ---------- inisialisasi web audio (misterius ringan) ----------
+        function initAudio() {
+            if (audioCtx) return; // sudah ada
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            // nada dasar misterius (low sine + detuned kedua)
+            bgGain = audioCtx.createGain();
+            bgGain.gain.setValueAtTime(0.015, audioCtx.currentTime); // sangat pelan (ambient)
+            bgGain.connect(audioCtx.destination);
+
+            // dua oscillator detuned untuk efek misterius
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            osc1.type = 'sine';
+            osc2.type = 'sine';
+            osc1.frequency.setValueAtTime(82.5, audioCtx.currentTime);  // E2 rendah
+            osc2.frequency.setValueAtTime(83.2, audioCtx.currentTime);  // sedikit detune
+
+            const gain1 = audioCtx.createGain();
+            const gain2 = audioCtx.createGain();
+            gain1.gain.value = 0.5;
+            gain2.gain.value = 0.5;
+
+            osc1.connect(gain1).connect(bgGain);
+            osc2.connect(gain2).connect(bgGain);
+
+            osc1.start();
+            osc2.start();
+            backgroundOsc = [osc1, osc2];
+
+            // jika musik dimatikan, set gain ke 0
+            if (!musicOn) {
+                bgGain.gain.setValueAtTime(0, audioCtx.currentTime);
+            }
+
+            // agar tidak auto suspend saat tidak ada interaksi, kita trigger resume di interaksi pertama
+            document.body.addEventListener('click', function resumeOnce() {
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }, { once: true });
+        }
+
+        // efek cocok (suara kecil)
+        function playMatchSound() {
+            if (!audioCtx) initAudio();
+            if (!musicOn || !audioCtx) return; // jika musik dimatikan, efek juga ikut mati (konsisten)
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = 520;
+            gain.gain.value = 0.08;
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.15);
+        }
+
+        // toggle musik ON/OFF
+        function toggleMusic() {
+            if (!audioCtx) {
+                initAudio(); // buat context pertama kali
+            }
+            musicOn = !musicOn;
+            if (bgGain) {
+                const now = audioCtx.currentTime;
+                bgGain.gain.cancelScheduledValues(now);
+                if (musicOn) {
+                    bgGain.gain.setValueAtTime(0.015, now);
+                    musicBtn.innerHTML = '🔊 Musik ON';
+                    musicBtn.classList.remove('off');
+                } else {
+                    bgGain.gain.setValueAtTime(0, now);
+                    musicBtn.innerHTML = '🔈 Musik OFF';
+                    musicBtn.classList.add('off');
+                }
+            } else {
+                // update tampilan meski tanpa gain
+                if (musicOn) {
+                    musicBtn.innerHTML = '🔊 Musik ON';
+                    musicBtn.classList.remove('off');
+                } else {
+                    musicBtn.innerHTML = '🔈 Musik OFF';
+                    musicBtn.classList.add('off');
+                }
+            }
+            // pastikan context berjalan
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        musicBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleMusic();
+        });
+
+        // ---------- helper timer / bintang ----------
+        function updateTimerDisplay() {
+            const mins = Math.floor(secondsElapsed / 60);
+            const secs = secondsElapsed % 60;
+            timerSpan.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gameActive && !gameWon && !previewMode) {
+                    secondsElapsed++;
+                    updateTimerDisplay();
+                    updateStars(); // bintang bisa berubah berdasarkan waktu? tetapi sistem bintang berdasarkan langkah. hanya update langkah.
+                }
+            }, 1000);
+        }
+
+        // update bintang berdasarkan moves (3 bintang: ≤14 moves=3 ★, 15-20=2★, >20=1★)
+        function updateStars() {
+            if (gameWon) {
+                if (moves <= 14) {
+                    star1.classList.add('active');
+                    star2.classList.add('active');
+                    star3.classList.add('active');
+                } else if (moves <= 20) {
+                    star1.classList.add('active');
+                    star2.classList.add('active');
+                    star3.classList.remove('active');
+                } else {
+                    star1.classList.add('active');
+                    star2.classList.remove('active');
+                    star3.classList.remove('active');
+                }
+            } else {
+                // saat main, tunjukkan prediksi
+                if (moves <= 14) {
+                    star1.classList.add('active');
+                    star2.classList.add('active');
+                    star3.classList.add('active');
+                } else if (moves <= 20) {
+                    star1.classList.add('active');
+                    star2.classList.add('active');
+                    star3.classList.remove('active');
+                } else {
+                    star1.classList.add('active');
+                    star2.classList.remove('active');
+                    star3.classList.remove('active');
+                }
+            }
+        }
+
+        // reset stars (full aktif saat new game)
+        function resetStars() {
+            star1.classList.add('active');
+            star2.classList.add('active');
+            star3.classList.add('active');
+        }
+
+        // ---------- generate & acak kartu ----------
+        function createShuffledCards() {
+            let deck = [];
+            for (let i = 0; i < PAIRS; i++) {
+                deck.push({ id: i * 2, symbol: SYMBOLS[i % SYMBOLS.length], matched: false, flipped: false });
+                deck.push({ id: i * 2 + 1, symbol: SYMBOLS[i % SYMBOLS.length], matched: false, flipped: false });
+            }
+            // acak (Fisher-Yates)
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        // render grid dari array cards
+        function renderBoard() {
+            let html = '';
+            cards.forEach((card, index) => {
+                const flippedClass = (card.flipped || card.matched) ? 'flipped' : '';
+                const matchedClass = card.matched ? 'matched' : '';
+                // preview class ditambahkan jika mode preview dan belum matched
+                const previewClass = (previewMode && !card.matched) ? 'preview' : '';
+                html += `<div class="card ${flippedClass} ${matchedClass} ${previewClass}" data-index="${index}">
+                    <div class="card-inner">
+                        <div class="card-front">${card.symbol}</div>
+                        <div class="card-back"></div>
+                    </div>
+                </div>`;
+            });
+            gridEl.innerHTML = html;
+        }
+
+        // inisialisasi game baru
+        function newGame() {
+            // matikan preview timer kalau ada
+            if (previewTimer) clearTimeout(previewTimer);
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+
+            cards = createShuffledCards();
+            openedCards = [];
+            moves = 0;
+            secondsElapsed = 0;
+            gameWon = false;
+            previewMode = true;
+            lockBoard = false;
+            gameActive = false;
+
+            movesSpan.textContent = moves;
+            updateTimerDisplay();
+            resetStars();
+            winBanner.classList.add('hidden');
+
+            // render kartu preview terbuka
+            renderBoard();
+
+            // timer belum berjalan, mulai preview 5 detik
+            previewTimer = setTimeout(() => {
+                // tutup semua kartu (hilangkan preview)
+                previewMode = false;
+                gameActive = true;   // game resmi dimulai
+                // set flipped = false untuk semua (kecuali matched, tapi belum ada)
+                cards.forEach(c => { if (!c.matched) c.flipped = false; });
+                renderBoard();
+                // mulai timer
+                startTimer();
+                previewTimer = null;
+            }, 5000); // 5 detik preview
+        }
+
+        // cek kondisi menang
+        function checkWin() {
+            if (cards.every(c => c.matched)) {
+                gameWon = true;
+                gameActive = false;
+                if (timerInterval) clearInterval(timerInterval);
+                winBanner.classList.remove('hidden');
+                updateStars(); // pastikan bintang sesuai moves
+            }
+        }
+
+        // proses membuka kartu (game logic)
+        function handleCardClick(index) {
+            if (!gameActive || gameWon || lockBoard) return;
+            const card = cards[index];
+            if (card.matched || card.flipped) return;
+
+            // tambah langkah
+            moves++;
+            movesSpan.textContent = moves;
+            updateStars();
+
+            // flip kartu
+            card.flipped = true;
+            openedCards.push(index);
+            renderBoard();
+
+            if (openedCards.length === 2) {
+                lockBoard = true;
+                const idx1 = openedCards[0];
+                const idx2 = openedCards[1];
+                const card1 = cards[idx1];
+                const card2 = cards[idx2];
+
+                if (card1.symbol === card2.symbol) {
+                    // cocok
+                    card1.matched = true;
+                    card2.matched = true;
+                    card1.flipped = true;  // tetap flipped, tapi jadi matched
+                    card2.flipped = true;
+                    playMatchSound();
+
+                    openedCards = [];
+                    renderBoard();
+                    lockBoard = false;
+                    checkWin();
+                } else {
+                    // tidak cocok, balik lagi setelah 0.7 detik
+                    setTimeout(() => {
+                        card1.flipped = false;
+                        card2.flipped = false;
+                        openedCards = [];
+                        renderBoard();
+                        lockBoard = false;
+                        // tidak ada pengecekan win disini
+                    }, 700);
+                }
+            }
+        }
+
+        // event listener grid (delegasi)
+        gridEl.addEventListener('click', (e) => {
+            const cardDiv = e.target.closest('.card');
+            if (!cardDiv) return;
+            const index = cardDiv.dataset.index;
+            if (index !== undefined) handleCardClick(parseInt(index));
+        });
+
+        // reset
+        resetBtn.addEventListener('click', () => {
+            if (previewTimer) clearTimeout(previewTimer);
+            if (timerInterval) clearInterval(timerInterval);
+            newGame();
+        });
+
+        // mulai pertama
+        newGame();
+
+        // inisialisasi audio diam-diam (setelah interaksi pertama, agar tidak ganggu autoplay policy)
+        // namun kita siapkan context melalui tombol musik atau klik nanti
+        window.addEventListener('load', () => {
+            // sentuh audio pertama kali jika user mengklik di area (tombol musik sudah)
+            initAudio(); // create context (suspended)
+        });
+
+        // update stars di awal
+        updateStars();
+    })();
+</script>
+</body>
+</html>
